@@ -1,44 +1,58 @@
 
-// MindScope Student Mental Health Predictor
+// ==========================================
+// MINDSCOPE - STUDENT WELLNESS AI
+// ==========================================
 
-// Deployed FastAPI backend URL
+// Deployed FastAPI backend
 const API_BASE_URL =
     "https://mental-health-score-predictor-fyly.onrender.com";
 
-// Get the student assessment form
-const form =
-    document.querySelector("#assessmentForm") ||
-    document.querySelector("#studentForm") ||
-    document.querySelector("form");
+// ==========================================
+// DOM ELEMENTS
+// ==========================================
 
-if (!form) {
-    console.error("Assessment form not found. Check your HTML form element.");
-}
+const form = document.getElementById("assessment-form");
 
-// Create status and result containers
-function createElement(id, parent) {
-    let element = document.getElementById(id);
+const assessmentPanel = document.getElementById("assessment-panel");
+const loadingPanel = document.getElementById("loading-panel");
+const resultsPanel = document.getElementById("results-panel");
 
-    if (!element) {
-        element = document.createElement("div");
-        element.id = id;
-        parent.appendChild(element);
-    }
+const formError = document.getElementById("form-error");
 
-    return element;
-}
+const scoreNumber = document.getElementById("score-number");
+const resultTitle = document.getElementById("result-title");
+const resultCopy = document.getElementById("result-copy");
+const scoreScaleNote = document.getElementById("score-scale-note");
 
-const resultBox = createElement("predictionResult", form || document.body);
-const statusBox = createElement("apiStatus", form || document.body);
+const resultTime = document.getElementById("result-time");
 
-resultBox.setAttribute("aria-live", "polite");
-statusBox.setAttribute("role", "status");
+const overviewGrid = document.getElementById("overview-grid");
+const tipsGrid = document.getElementById("tips-grid");
 
-resultBox.style.marginTop = "20px";
-statusBox.style.marginTop = "10px";
+const predictButton = document.getElementById("predict-button");
 
-// Read and prepare form data
+const editAnswersButton = document.getElementById("edit-answers");
+const newAssessmentButton = document.getElementById("new-assessment");
+const downloadButton = document.getElementById("download-report");
+
+document.getElementById("year").textContent =
+    new Date().getFullYear();
+
+
+// ==========================================
+// ASSESSMENT DATA
+// ==========================================
+
+let latestPrediction = null;
+let latestStudentData = null;
+
+
+// ==========================================
+// COLLECT FORM DATA
+// ==========================================
+
 function getStudentData() {
+
     const formData = new FormData(form);
 
     return {
@@ -46,143 +60,371 @@ function getStudentData() {
         gender: formData.get("gender"),
         country: formData.get("country"),
         academic_level: formData.get("academic_level"),
-        most_used_platform: formData.get("most_used_platform"),
-        purpose_of_use: formData.get("purpose_of_use"),
-        avg_daily_usage_hours: Number(
-            formData.get("avg_daily_usage_hours")
-        ),
-        daily_unlocks: Number(formData.get("daily_unlocks")),
-        study_hours: Number(formData.get("study_hours")),
-        physical_activity_hours: Number(
-            formData.get("physical_activity_hours")
-        ),
-        sleep_hours_per_night: Number(
-            formData.get("sleep_hours_per_night")
-        ),
-        stress_level: formData.get("stress_level")
+
+        most_used_platform:
+            formData.get("most_used_platform"),
+
+        purpose_of_use:
+            formData.get("purpose_of_use"),
+
+        avg_daily_usage_hours:
+            Number(formData.get("avg_daily_usage_hours")),
+
+        daily_unlocks:
+            Number(formData.get("daily_unlocks")),
+
+        study_hours:
+            Number(formData.get("study_hours")),
+
+        physical_activity_hours:
+            Number(formData.get("physical_activity_hours")),
+
+        sleep_hours_per_night:
+            Number(formData.get("sleep_hours_per_night")),
+
+        stress_level:
+            formData.get("stress_level")
     };
 }
 
-// Display prediction
-function showResult(score) {
-    resultBox.innerHTML = `
-        <h2>Your Prediction Result</h2>
-        <h1>${score.toFixed(2)}</h1>
-        <p>
-            Your predicted mental health score is ${score.toFixed(2)}.
-        </p>
-        <p>
-            This is an ML-based estimate, not a medical diagnosis.
-        </p>
-        <button type="button" id="newAssessment">
-            Take Another Assessment
-        </button>
-    `;
 
-    resultBox.scrollIntoView({
-        behavior: "smooth",
-        block: "center"
-    });
+// ==========================================
+// LOADING STATE
+// ==========================================
 
-    document
-        .getElementById("newAssessment")
-        .addEventListener("click", () => {
-            form.reset();
-            resultBox.innerHTML = "";
-            statusBox.textContent = "";
+function showLoading() {
 
-            form.scrollIntoView({
-                behavior: "smooth",
-                block: "start"
-            });
-        });
+    assessmentPanel.hidden = true;
+    resultsPanel.hidden = true;
+    loadingPanel.hidden = false;
+
+    formError.hidden = true;
 }
 
-// Handle form submission
-if (form) {
-    form.addEventListener("submit", async (event) => {
-        event.preventDefault();
 
-        if (!form.reportValidity()) {
-            return;
+// ==========================================
+// DISPLAY RESULT
+// ==========================================
+
+function showResult(score, studentData) {
+
+    latestPrediction = score;
+    latestStudentData = studentData;
+
+    scoreNumber.textContent = score.toFixed(2);
+
+    resultTitle.textContent =
+        "Your predicted score is ready";
+
+    resultCopy.textContent =
+        "Your machine learning model generated this estimate using the information you submitted. It reflects patterns learned from the training dataset.";
+
+    scoreScaleNote.textContent =
+        "This is a model-generated numerical estimate. The official score range and interpretation have not yet been independently verified.";
+
+    resultTime.textContent =
+        new Date().toLocaleString();
+
+    // Display submitted lifestyle information
+    displayOverview(studentData);
+
+    // Display general wellbeing suggestions
+    displayTips();
+
+    // Switch to results dashboard
+    loadingPanel.hidden = true;
+    assessmentPanel.hidden = true;
+    resultsPanel.hidden = false;
+
+    resultsPanel.scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+    });
+}
+
+
+// ==========================================
+// LIFESTYLE OVERVIEW
+// ==========================================
+
+function displayOverview(data) {
+
+    const items = [
+        ["Age", `${data.age} years`],
+        ["Gender", data.gender],
+        ["Country", data.country],
+        ["Academic Level", data.academic_level],
+        ["Most Used Platform", data.most_used_platform],
+        ["Purpose of Use", data.purpose_of_use],
+        ["Daily Usage", `${data.avg_daily_usage_hours} hours`],
+        ["Daily Unlocks", data.daily_unlocks],
+        ["Study Hours", `${data.study_hours} hours`],
+        ["Physical Activity", `${data.physical_activity_hours} hours`],
+        ["Sleep", `${data.sleep_hours_per_night} hours`],
+        ["Stress Level", data.stress_level]
+    ];
+
+    overviewGrid.innerHTML = "";
+
+    items.forEach(([label, value]) => {
+
+        const card = document.createElement("div");
+        card.className = "overview-card";
+
+        const heading = document.createElement("span");
+        heading.textContent = label;
+
+        const content = document.createElement("strong");
+        content.textContent = value;
+
+        card.append(heading, content);
+
+        overviewGrid.appendChild(card);
+    });
+}
+
+
+// ==========================================
+// GENERAL WELLBEING IDEAS
+// ==========================================
+
+function displayTips() {
+
+    const tips = [
+        {
+            title: "Maintain a balanced routine",
+            description:
+                "Try to balance study, relaxation and personal activities throughout your day."
+        },
+        {
+            title: "Make time for movement",
+            description:
+                "Consider including regular physical activity that fits comfortably into your routine."
+        },
+        {
+            title: "Prioritise sleep",
+            description:
+                "A consistent sleep schedule can support your overall daily routine."
+        },
+        {
+            title: "Take digital breaks",
+            description:
+                "Consider taking short breaks from social media and other digital platforms."
         }
+    ];
 
-        const submitButton = form.querySelector(
-            'button[type="submit"], input[type="submit"]'
+    tipsGrid.innerHTML = "";
+
+    tips.forEach(tip => {
+
+        const card = document.createElement("div");
+        card.className = "tip-card";
+
+        const heading = document.createElement("h4");
+        heading.textContent = tip.title;
+
+        const description = document.createElement("p");
+        description.textContent = tip.description;
+
+        card.append(heading, description);
+
+        tipsGrid.appendChild(card);
+    });
+}
+
+
+// ==========================================
+// FORM SUBMISSION
+// ==========================================
+
+form.addEventListener("submit", async (event) => {
+
+    event.preventDefault();
+
+    if (!form.reportValidity()) {
+        return;
+    }
+
+    formError.hidden = true;
+
+    const studentData = getStudentData();
+
+    showLoading();
+
+    predictButton.disabled = true;
+
+    try {
+
+        const response = await fetch(
+            `${API_BASE_URL}/predict`,
+            {
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify(studentData)
+            }
         );
 
-        const originalText = submitButton
-            ? submitButton.textContent
-            : "";
+        const responseData = await response.json();
 
-        if (submitButton) {
-            submitButton.disabled = true;
-            submitButton.textContent = "Predicting...";
-        }
+        if (!response.ok) {
 
-        resultBox.innerHTML = "";
-
-        statusBox.textContent =
-            "Connecting to prediction server. Please wait...";
-
-        try {
-            const studentData = getStudentData();
-
-            const response = await fetch(
-                `${API_BASE_URL}/predict`,
-                {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify(studentData)
-                }
+            throw new Error(
+                responseData.detail
+                    ? JSON.stringify(responseData.detail)
+                    : "Prediction request failed."
             );
-
-            const responseData = await response.json();
-
-            if (!response.ok) {
-                throw new Error(
-                    responseData.detail
-                        ? JSON.stringify(responseData.detail)
-                        : "Prediction request failed."
-                );
-            }
-
-            const score =
-                responseData.predicted_mental_health_score;
-
-            if (
-                typeof score !== "number" ||
-                !Number.isFinite(score)
-            ) {
-                throw new Error("Invalid prediction received from API.");
-            }
-
-            statusBox.textContent =
-                "Prediction completed successfully!";
-
-            showResult(score);
-
-        } catch (error) {
-            console.error("Prediction error:", error);
-
-            statusBox.textContent =
-                "Unable to get prediction: " + error.message;
-
-            resultBox.innerHTML = `
-                <p>
-                    Please check your internet connection and try again.
-                    If the server has been sleeping, wait for it to wake up.
-                </p>
-            `;
-
-        } finally {
-            if (submitButton) {
-                submitButton.disabled = false;
-                submitButton.textContent =
-                    originalText || "Predict";
-            }
         }
+
+        const score =
+            responseData.predicted_mental_health_score;
+
+        if (
+            typeof score !== "number" ||
+            !Number.isFinite(score)
+        ) {
+            throw new Error(
+                "Invalid prediction received from server."
+            );
+        }
+
+        showResult(score, studentData);
+
+    } catch (error) {
+
+        console.error("Prediction error:", error);
+
+        loadingPanel.hidden = true;
+        assessmentPanel.hidden = false;
+        resultsPanel.hidden = true;
+
+        formError.textContent =
+            "Unable to generate prediction: " + error.message;
+
+        formError.hidden = false;
+
+        assessmentPanel.scrollIntoView({
+            behavior: "smooth",
+            block: "start"
+        });
+
+    } finally {
+
+        predictButton.disabled = false;
+    }
+});
+
+
+// ==========================================
+// EDIT ANSWERS
+// ==========================================
+
+editAnswersButton.addEventListener("click", () => {
+
+    resultsPanel.hidden = true;
+    assessmentPanel.hidden = false;
+
+    assessmentPanel.scrollIntoView({
+        behavior: "smooth",
+        block: "start"
     });
-}
+});
+
+
+// ==========================================
+// NEW ASSESSMENT
+// ==========================================
+
+newAssessmentButton.addEventListener("click", () => {
+
+    form.reset();
+
+    latestPrediction = null;
+    latestStudentData = null;
+
+    resultsPanel.hidden = true;
+    loadingPanel.hidden = true;
+    assessmentPanel.hidden = false;
+
+    formError.hidden = true;
+
+    assessmentPanel.scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+    });
+});
+
+
+// ==========================================
+// DOWNLOAD REPORT
+// ==========================================
+
+downloadButton.addEventListener("click", () => {
+
+    if (latestPrediction === null || !latestStudentData) {
+        return;
+    }
+
+    const report = `
+MINDSCOPE - STUDENT WELLNESS AI
+================================
+
+ASSESSMENT RESULT
+
+Predicted Mental Health Score:
+${latestPrediction.toFixed(2)}
+
+ASSESSMENT DETAILS
+------------------
+
+Age: ${latestStudentData.age}
+Gender: ${latestStudentData.gender}
+Country: ${latestStudentData.country}
+Academic Level: ${latestStudentData.academic_level}
+
+Most Used Platform: ${latestStudentData.most_used_platform}
+Purpose of Use: ${latestStudentData.purpose_of_use}
+Daily Usage: ${latestStudentData.avg_daily_usage_hours} hours
+Daily Unlocks: ${latestStudentData.daily_unlocks}
+
+Study Hours: ${latestStudentData.study_hours}
+Physical Activity: ${latestStudentData.physical_activity_hours} hours
+Sleep: ${latestStudentData.sleep_hours_per_night} hours
+Stress Level: ${latestStudentData.stress_level}
+
+IMPORTANT DISCLAIMER
+--------------------
+
+This is an experimental machine-learning estimate,
+not a medical diagnosis or clinical assessment.
+
+The official score range and direction of interpretation
+have not yet been independently verified.
+
+Generated: ${new Date().toLocaleString()}
+
+MindScope - Student Wellness AI
+`;
+
+    const blob = new Blob(
+        [report],
+        { type: "text/plain;charset=utf-8" }
+    );
+
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = "MindScope_Assessment_Report.txt";
+
+    document.body.appendChild(link);
+
+    link.click();
+    link.remove();
+
+    URL.revokeObjectURL(url);
+});
