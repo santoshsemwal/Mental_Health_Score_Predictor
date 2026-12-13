@@ -1,4 +1,7 @@
 
+// MindScope Student Mental Health Predictor
+
+// Deployed FastAPI backend URL
 const API_BASE_URL =
     "https://mental-health-score-predictor-fyly.onrender.com";
 
@@ -87,6 +90,7 @@ function showResult(score) {
             form.reset();
             resultBox.innerHTML = "";
             statusBox.textContent = "";
+
             form.scrollIntoView({
                 behavior: "smooth",
                 block: "start"
@@ -155,7 +159,8 @@ if (form) {
                 throw new Error("Invalid prediction received from API.");
             }
 
-            statusBox.textContent = "Prediction completed successfully!";
+            statusBox.textContent =
+                "Prediction completed successfully!";
 
             showResult(score);
 
