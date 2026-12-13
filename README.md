@@ -1,8 +1,8 @@
-# 🧠 MindScope – Student Wellness AI
+# 🧠 MentalScope – Student Wellness AI
 
 **An ML-powered web application that predicts a numerical student mental-health-related score using lifestyle, academic and social media usage information.**
 
-MindScope explores patterns between students' digital habits, daily routines and a mental-health-related target score using machine learning.
+MentalScope explores patterns between students' digital habits, daily routines and a mental-health-related target score using machine learning.
 
 > **Disclaimer:** This is an educational machine learning project. Its predictions are experimental estimates, not medical assessments, diagnoses or substitutes for professional mental-health care.
 
